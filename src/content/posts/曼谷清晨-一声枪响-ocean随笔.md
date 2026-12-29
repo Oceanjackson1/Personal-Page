@@ -1,5 +1,5 @@
 ---
-title: "曼谷清晨的一个枪声 | Ocean随笔"
+title: "曼谷清晨，一声枪响 | Ocean随笔"
 slug: "a-gunshot-in-bangkok-morning"
 description: "那个上午本来和曼谷过去三百个上午没有任何区别，直到一条关于曼谷北区独栋别墅枪击案的新闻跳了出来。"
 category: "stories"
