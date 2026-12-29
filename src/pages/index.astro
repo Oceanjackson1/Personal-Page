@@ -1,4 +1,6 @@
 ---
+import { Image } from 'astro:assets';
+import avatar from '../../public/avatar.jpg';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getCollection } from 'astro:content';
 
@@ -57,7 +59,11 @@ const categories = [
     <section class="pt-12 sm:pt-16 pb-12 sm:pb-20">
       <!-- Hero — top, full width -->
       <div class="flex items-center gap-5 mb-3">
-        <img src="/avatar.jpg" alt="Ocean" class="w-16 h-16 rounded-full object-cover" />
+        <Image
+          src={avatar} alt="Ocean" width={64} height={64} fit="cover"
+          densities={[1, 2, 3]} format="webp" quality={85} priority
+          class="w-16 h-16 rounded-full object-cover"
+        />
         <div>
           <h1 class="text-xl font-semibold">Ocean</h1>
           <p class="text-sm text-[color:var(--color-text-secondary)]">找到一个最长的雪坡，滚雪球</p>

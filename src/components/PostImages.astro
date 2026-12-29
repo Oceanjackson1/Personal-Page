@@ -1,0 +1,74 @@
+---
+import type { ImageMetadata } from 'astro';
+import { getImage } from 'astro:assets';
+import { parseFragment, type DefaultTreeAdapterTypes as Tree } from 'parse5';
+
+// Posts contain raw <img> tags. Only process files from the public post directory,
+// leaving hand-written pictures, external URLs and the rest of the HTML intact.
+const files = import.meta.glob<{ default: ImageMetadata }>('/public/posts/*.{jpg,jpeg,png}');
+const html = await Astro.slots.render('default');
+
+function* findImages(parent: Tree.ParentNode): Generator<Tree.Element> {
+  for (const node of parent.childNodes) {
+    if (!('tagName' in node) || node.tagName === 'picture') continue;
+    if (node.tagName === 'img') yield node;
+    else yield* findImages(node);
+  }
+}
+
+async function optimize(node: Tree.Element, first: boolean) {
+  const attrs = Object.fromEntries(node.attrs.map(({ name, value }) => [name, value]));
+  const load = files['/public' + attrs.src];
+  if (!load || attrs.srcset || !node.sourceCodeLocation) return;
+  const { default: image } = await load();
+
+  // The 680px article has 24px padding on each side. Some illustrations are narrower.
+  const limit = Number(attrs.style?.match(/max-width:\s*(\d+)px/i)?.[1]) || image.width;
+  const width = Math.min(limit, image.width, 632);
+  const sizes = attrs.sizes || `(max-width: ${width + 48}px) calc(100vw - 48px), ${width}px`;
+  const max = Math.min(image.width, width * 2);
+  const widths = [384, width, 720, 864, max].filter(w => w <= max);
+  const sources = await Promise.all((['avif', 'webp'] as const).map(async format => {
+    const { srcSet } = await getImage({
+      src: image, widths: [...widths], format, quality: format === 'avif' ? 60 : 82,
+    });
+    return { type: 'image/' + format, srcset: srcSet.attribute, sizes };
+  }));
+
+  const eager = attrs.loading === 'eager' || (!attrs.loading && first);
+  return {
+    start: node.sourceCodeLocation.startOffset,
+    end: node.sourceCodeLocation.endOffset,
+    sources,
+    img: {
+      width: image.width, height: image.height, decoding: 'async',
+      loading: eager ? 'eager' : 'lazy',
+      fetchpriority: eager ? 'high' : 'low',
+      ...attrs,
+    } as const,
+  };
+}
+
+// Use source offsets to avoid re-serializing the surrounding post or its code samples.
+const nodes = html.includes('<img')
+  ? [...findImages(parseFragment(html, { sourceCodeLocationInfo: true }))]
+  : [];
+const images = await Promise.all(nodes.map((node, i) => optimize(node, i === 0)));
+let cursor = 0;
+const parts = images.flatMap(image => {
+  if (!image) return [];
+  const before = html.slice(cursor, image.start);
+  cursor = image.end;
+  return [{ before, ...image }];
+});
+---
+{parts.map(({ before, sources, img }) => (
+  <>
+    <Fragment set:html={before} />
+    <picture>
+      {sources.map(source => <source {...source} />)}
+      <img {...img} />
+    </picture>
+  </>
+))}
+<Fragment set:html={html.slice(cursor)} />
