@@ -22,3 +22,8 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+# Vercel state and private release materials
+/.vercel/
+/album-data/
+ocean-blog-*.tar.gz
